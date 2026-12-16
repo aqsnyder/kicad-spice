@@ -74,6 +74,10 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, command=None):
             ("Sheets", ", ".join(f"`{s}`" for s in circuit.get("sheets", [])) or "–"),
             ("Held by sources", held),
             ("Nets shared with parts outside, left open", ", ".join(f"`{b}`" for b in deck.boundary) or "none")]
+    if deck.compat:
+        head.append(("ngspice mode", f"`ngbehavior={deck.compat}` (vendor models written for PSpice)"))
+    for n in deck.notes:
+        head.append(("Model note", n))
     if deck.left_out:
         head.append(("Left out (no model)", ", ".join(f"{r} ({nl.parts[r].mpn or nl.parts[r].value})"
                                                        for r, why in deck.left_out.items())))
@@ -88,6 +92,8 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, command=None):
             blocks += [("h", name), ("status", False, "ngspice did not finish this run"), ("p", f"`{e}`")]
             continue
         rec.save(f"inputs/{stem}.cir", res.deck.text.replace("{out}", stem))
+        if res.deck.compat:
+            rec.save("inputs/.spiceinit", sim.spiceinit(res.deck.compat))
         checks, rows, marks = [], [], []
         for ch in a.get("checks", []):
             v = sim.measure(res, ch)
@@ -107,7 +113,9 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, command=None):
         if a["type"] == "op":
             entry["voltages"] = res.y
         if a["type"] == "noise":
-            entry.update(res.extra)
+            entry.update({k: v for k, v in res.extra.items() if k != "contributors"})
+            parts = res.extra.get("contributors", [])
+            entry["contributors"] = [{"part": p, "onoise_rms": v, "share": round(f, 4)} for p, v, f in parts]
             for k in ("onoise_rms", "inoise_rms"):
                 if not any(c["measure"] == k for c in checks):
                     rows.append([WORDS[k], fmt(res.extra[k], k), "–", "–"])
@@ -115,6 +123,11 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, command=None):
         blocks.append(("p", _describe(a)))
         if rows:
             blocks.append(("table", ["Measure", "Result", "Limit", ""], rows))
+        if a["type"] == "noise" and entry.get("contributors"):
+            top = entry["contributors"][:8]
+            blocks.append(("p", "Where the output noise comes from (each part's share of the noise power):"))
+            blocks.append(("table", ["Part", "Output noise", "Share"],
+                           [[c["part"], fmt(c["onoise_rms"], "onoise_rms"), f"{100 * c['share']:.1f} %"] for c in top]))
         fig = None
         if a["type"] == "ac":
             fig = f"{stem}.png"
@@ -153,7 +166,8 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, command=None):
         prov_rows.append(("Since the last record", f"the schematic has changed (last record {when(before.get('generated'))})"))
     blocks = ([("status", ok, status), ("table", ["Circuit", ""], head)] + blocks +
               [("h", "Where this came from"), ("table", ["", ""], prov_rows),
-               ("p", "Each run's deck is in `inputs/`: `ngspice -b <deck>.cir` repeats it without this tool.")])
+               ("p", "Each run's deck is in `inputs/`: `ngspice -b <deck>.cir`, run inside `inputs/`, repeats it without "
+                     "this tool" + (" (the `.spiceinit` there sets the PSpice mode)." if deck.compat else "."))])
     summary = {**prov, "circuit": circuit.get("name"), "passed": ok, "parts": deck.parts,
                "left_out": deck.left_out, "boundary": deck.boundary, "nodes": deck.nodes, "analyses": results}
     rec.write(f"{circuit.get('name', 'Circuit')}: circuit simulation", blocks, summary)

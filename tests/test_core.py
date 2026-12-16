@@ -147,6 +147,8 @@ def test_noise_kt_over_c(tmp_path):
     r = sim.run(nl, lib, c, c["analysis"][0], workdir=tmp_path / "w")
     kt = 1.380649e-23 * 300.15
     assert r.extra["onoise_rms"] == pytest.approx(math.sqrt(kt / 15.9e-9), rel=0.02)
+    (part, vrms, share), = r.extra["contributors"]               # R1 is the only noisy part
+    assert part == "R1" and share == pytest.approx(1) and vrms == pytest.approx(r.extra["onoise_rms"], rel=1e-3)
 
 
 @needs_ngspice
@@ -219,3 +221,66 @@ def test_output_held_inside_the_rails(tmp_path):
 """)
     r = sim.run(nl, lib, c, c["analysis"][0], workdir=tmp_path / "w")
     assert 4.7 < r.y["U1.7"] < 5.0          # asks for 50 V; the tanh stops it at the rail, less rout's drop
+
+
+PS_MODEL = """* a made-up model in PSpice style
+.SUBCKT PSAMP IN OUT PARAMS: GAIN=10
+R_IN    IN  MID R_NOISELESS 1MEG
+R_LOAD  MID 0   R_NOISELESS 1MEG
+E_GAIN  OUT 0   VALUE={GAIN*V(MID)}
+.MODEL R_NOISELESS RES (T_ABS=-273.15)
+.ENDS PSAMP
+"""
+
+
+def test_pspice_fixes():
+    text, notes = M.pspice_fixes(PS_MODEL)
+    assert "R_IN    IN  MID R_NOISELESS 1MEG noisy=0" in text and "R_LOAD  MID 0   R_NOISELESS 1MEG noisy=0" in text
+    assert notes == ["2 resistors on a T_ABS=-273.15 (noiseless) model made noiseless with noisy=0"]
+    assert M.pspice_fixes(text)[0] == text                     # once only
+    assert M._PSPICE.search(PS_MODEL) and not M._PSPICE.search(M.BUILTIN["KS_OPAMP"].replace("params:", ""))
+
+
+@needs_ngspice
+def test_pspice_model_runs_in_compat_mode(tmp_path):
+    nl, lib, c, side, xml = _setup(tmp_path, analyses="""
+  [[circuit.analysis]]
+  name = "Bias"
+  type = "op"
+  probes = ["+5V"]
+
+  [[circuit.analysis]]
+  name = "Noise"
+  type = "noise"
+  output = "+5V"
+  input = "VIN"
+  from = 1
+  to = 1e4
+""")
+    (tmp_path / "psamp.lib").write_text(PS_MODEL)
+    lib.add_table({"XYZ-LDO": {"kind": "subckt", "file": "psamp.lib", "pins": [1, 3]}}, "test", tmp_path)
+    assert lib.entries["XYZ-LDO"].dialect == "pspice"
+    c = {**c, "refs": ["U2"], "sheets": [], "sources": {"VIN": "DC 0.25 AC 1"}}
+    d = sim.build(nl, lib, c)
+    assert d.compat == "psa" and d.notes and "noisy=0" in d.text
+    op = sim.run(nl, lib, c, c["analysis"][0], workdir=tmp_path / "w")
+    assert op.y["+5V"] == pytest.approx(1.25, rel=1e-6)        # 0.25 V, halved, times 10
+    assert (tmp_path / "w" / ".spiceinit").read_text() == "set ngbehavior=psa\n"
+    nz = sim.run(nl, lib, c, c["analysis"][1], workdir=tmp_path / "w")
+    assert [p for p, _, _ in nz.extra["contributors"]][:1] in ([], ["U2"])
+    assert nz.extra["onoise_rms"] < 1e-12                       # both resistors are noiseless
+    plain = {**c, "refs": ["R1", "C1"], "sources": {"/Amp/IN": 0}}
+    assert sim.build(nl, lib, plain).compat == ""
+
+
+def test_contributors_by_part():
+    text = """onoise_total = 5.0e-06
+onoise_total_rr61 = 3.0e-06
+onoise_total_d.xu6.x_u43.d1 = 3.0e-06
+onoise_total_d.xu6.x_u43.d1_1overf = 3.0e-06
+onoise_total_r.xu6.r_r1 = 1.0e-06
+onoise_total_jj1 = 0.0
+"""
+    got = sim.contributors(text)
+    assert [g[0] for g in got] == ["U6", "R61", "J1"]
+    assert got[0][1] == pytest.approx(math.sqrt(10) * 1e-6) and got[0][2] == pytest.approx(10 / 19)

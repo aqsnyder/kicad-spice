@@ -38,6 +38,27 @@ Ro c out {rout}
 .ends KS_OPAMP
 """,
 }
+# Constructs only PSpice-style models use; any of them means the model needs ngspice's compatibility mode
+_PSPICE = re.compile(r"(?im)\bPARAMS:|\bVALUE\s*=\s*\{|\bT_ABS\s*=|\bLIMIT\s*\(|^\s*\.FUNC\b")
+
+
+def pspice_fixes(text):
+    """What ngspice's PSpice mode still reads differently, mended. Returns (text, notes).
+
+    Noiseless resistors: vendor macro-models (TI's among them) give their internal resistors a model with
+    T_ABS=-273.15 so they add no thermal noise. ngspice ignores T_ABS on a resistor, so their noise
+    swamps the model's own noise sources (a thousand times too much in one op-amp model). Each resistor
+    that uses such a model gets ngspice's `noisy=0` instead."""
+    notes = []
+    quiet = {m.lower() for m in re.findall(r"(?im)^\s*\.model\s+(\S+)\s+RES\b[^\n]*T_ABS\s*=\s*-273", text)}
+    if quiet:
+        pat = re.compile(r"(?im)^(\s*R\S*\s+\S+\s+\S+\s+(" + "|".join(map(re.escape, quiet)) + r")\s+\S+[^\n]*?)\s*$")
+        text, n = pat.subn(lambda mm: mm.group(1) if "noisy" in mm.group(1).lower() else mm.group(1) + " noisy=0", text)
+        if n:
+            notes.append(f"{n} resistors on a T_ABS=-273.15 (noiseless) model made noiseless with noisy=0")
+    return text, notes
+
+
 KINDS = ("opamp", "short", "res", "cap", "ind", "open", "subckt")
 
 
@@ -50,6 +71,8 @@ class Model:
     name: str = ""                    # subckt name
     text: str = ""                    # subckt definition, for the deck
     origin: str = ""                  # where the entry came from
+    dialect: str = "spice"            # "pspice": the run needs ngspice's PSpice compatibility mode
+    notes: list = field(default_factory=list)
 
 
 class ModelError(ValueError):
@@ -78,6 +101,11 @@ def _entry(key, spec, origin, base):
             m.text = f.read_text(encoding="utf-8", errors="replace")
         else:
             raise ModelError(f"model {key!r} in {origin}: a subckt needs `file` or `spice`")
+        m.dialect = spec.get("dialect") or ("pspice" if _PSPICE.search(m.text) else "spice")
+        if m.dialect not in ("spice", "pspice"):
+            raise ModelError(f"model {key!r} in {origin}: dialect {m.dialect!r} is not spice or pspice")
+        if m.dialect == "pspice":
+            m.text, m.notes = pspice_fixes(m.text)
         names = re.findall(r"^\s*\.subckt\s+(\S+)", m.text, flags=re.I | re.M)
         m.name = spec.get("name") or (names[0] if len(names) == 1 else "")
         if not m.name:
