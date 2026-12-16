@@ -1,0 +1,64 @@
+"""Made-up schematics, written as KiCad XML netlists, for the tests."""
+from xml.sax.saxutils import escape
+
+
+def xml(parts, nets):
+    """parts: [(ref, value, lib, sheet, {field: text})]; nets: {name: [(ref, pin, pinfunction or None)]}"""
+    out = ['<?xml version="1.0" encoding="utf-8"?>', '<export version="E">', "<components>"]
+    for ref, value, lib, sheet, fields in parts:
+        out.append(f'<comp ref="{escape(ref)}"><value>{escape(value)}</value>'
+                   f'<libsource lib="Device" part="{escape(lib)}"/>'
+                   f'<sheetpath names="{escape(sheet)}" tstamps="/"/>'
+                   + ("<fields>" + "".join(f'<field name="{escape(k)}">{escape(v)}</field>' for k, v in fields.items())
+                      + "</fields>" if fields else "") + "</comp>")
+    out.append("</components><nets>")
+    for i, (name, nodes) in enumerate(nets.items(), 1):
+        out.append(f'<net code="{i}" name="{escape(name)}">'
+                   + "".join(f'<node ref="{r}" pin="{p}"' + (f' pinfunction="{escape(f)}"' if f else "") + "/>"
+                             for r, p, f in nodes) + "</net>")
+    out.append("</nets></export>")
+    return "\n".join(out)
+
+
+def amplifier(tmp):
+    """A filter and a two-stage non-inverting amplifier on /Amp/, a supply part on /Power/.
+
+    IN -R1 10k- A -C1 15.9n- GND          (RC low pass, corner 1 kHz)
+    U1A: +in = A, -in = FB1, out = OUT1;  R2 1k FB1-GND, R3 9k OUT1-FB1   (gain 10)
+    U1B: +in = OUT1, -in = FB2, out = OUT2; R4 1k FB2-GND, R5 1k OUT2-FB2 (gain 2)
+    R6 100k / R7 100k divider from +5V to MID (op point), U2 the regulator with no model.
+    """
+    parts = [
+        ("R1", "10k", "R", "/Amp/", {}), ("C1", "15n9", "C", "/Amp/", {}),
+        ("R2", "1k", "R", "/Amp/", {}), ("R3", "9k", "R", "/Amp/", {}),
+        ("R4", "1k", "R", "/Amp/", {}), ("R5", "1k", "R", "/Amp/", {}),
+        ("U1", "DUALAMP", "DUALAMP", "/Amp/", {"MPN": "XYZ-AMP2"}),
+        ("R6", "100k", "R", "/Amp/Bias/", {}), ("R7", "100k", "R", "/Amp/Bias/", {}),
+        ("TP1", "TP", "TestPoint", "/Amp/", {}),
+        ("U2", "LDO", "LDO", "/Power/", {"MPN": "XYZ-LDO"}),
+    ]
+    nets = {
+        "/Amp/IN": [("R1", "1", None), ("TP1", "1", None)],
+        "Net-(R1-Pad2)": [("R1", "2", None), ("C1", "1", None), ("U1", "3", "+IN_A")],
+        "GND": [("C1", "2", None), ("R2", "2", None), ("R4", "2", None), ("U1", "4", "V-"), ("R7", "2", None),
+                ("U2", "2", "GND")],
+        "Net-(U1A--IN)": [("R2", "1", None), ("R3", "1", None), ("U1", "2", "-IN_A")],
+        "/Amp/OUT1": [("R3", "2", None), ("U1", "1", "OUT_A"), ("U1", "5", "+IN_B")],
+        "Net-(U1B--IN)": [("R4", "1", None), ("R5", "1", None), ("U1", "6", "-IN_B")],
+        "OUT2": [("R5", "2", None), ("U1", "7", "OUT_B")],
+        "+5V": [("U1", "8", "V+"), ("R6", "1", None), ("U2", "3", "OUT")],
+        "/Amp/Bias/MID": [("R6", "2", None), ("R7", "1", None)],
+        "VIN": [("U2", "1", "IN")],
+    }
+    p = tmp / "amp.xml"
+    p.write_text(xml(parts, nets))
+    return p
+
+
+AMP_MODELS = """
+[models."XYZ-AMP2"]
+kind = "opamp"
+units = [[3, 2, 8, 4, 1], [5, 6, 8, 4, 7]]
+gbw = 10e6
+aol_db = 120
+"""

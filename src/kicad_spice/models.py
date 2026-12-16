@@ -1,0 +1,156 @@
+"""Which SPICE model each part of the schematic becomes.
+
+Resistors, capacitors and inductors with a value become R, C and L elements by themselves. Every other
+part needs an entry, looked up by its manufacturer part number, then its library symbol, then its value,
+in the sidecar's [models] table and in each model library folder's models.toml:
+
+    [models."OPAX123"]
+    kind  = "opamp"                   # built in: opamp, short, res, cap, ind, open, subckt
+    units = [[3, 2, 8, 4, 1], [5, 6, 8, 4, 7]]   # pins in model order, one list per unit (opamp: +in -in v+ v- out)
+    gbw   = 5.5e6
+
+    [models."VENDOR-PART"]
+    kind = "subckt"
+    file = "vendor/part.lib"           # relative to the file that names it; or `spice = '''...'''` inline
+    name = "PART"
+    pins = [1, 2, 3, 4]
+
+The tool ships no vendor models: many vendors' licences forbid passing them on. Point it at the folder
+where you keep them.
+"""
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .values import parse, spice
+
+BUILTIN = {
+    # A single-pole op amp whose output bends smoothly (tanh) to stop `headroom` short of each rail. Good for gain, bandwidth and bias points;
+    # not for slew, noise, input range or supply current. Replace with the vendor's model for those.
+    "KS_OPAMP": """.subckt KS_OPAMP inp inn vp vn out params: gbw=1e6 aol_db=110 rout=50 vos=0 headroom=0.01
+Ein a 0 inp inn {pow(10, aol_db/20)}
+Vos a a1 {vos}
+Rp a1 b 1k
+Cp b 0 {pow(10, aol_db/20)/(2*3.141592653589793*1000*gbw)}
+Bclamp c 0 V = (v(vp)+v(vn))/2 + ((v(vp)-v(vn))/2-{headroom})*tanh((v(b)-(v(vp)+v(vn))/2)/((v(vp)-v(vn))/2-{headroom}))
+Ro c out {rout}
+.ends KS_OPAMP
+""",
+}
+KINDS = ("opamp", "short", "res", "cap", "ind", "open", "subckt")
+
+
+@dataclass
+class Model:
+    key: str
+    kind: str
+    units: list                       # [[pin, ...], ...]
+    params: dict = field(default_factory=dict)
+    name: str = ""                    # subckt name
+    text: str = ""                    # subckt definition, for the deck
+    origin: str = ""                  # where the entry came from
+
+
+class ModelError(ValueError):
+    pass
+
+
+def _entry(key, spec, origin, base):
+    kind = spec.get("kind", "subckt")
+    if kind not in KINDS:
+        raise ModelError(f"model {key!r} in {origin}: kind {kind!r} is not one of {', '.join(KINDS)}")
+    units = spec.get("units") or ([spec["pins"]] if "pins" in spec else None)
+    if units is None:
+        units = [[1, 2]] if kind in ("short", "res", "cap", "ind") else None
+    if units is None and kind != "open":
+        raise ModelError(f"model {key!r} in {origin}: give `pins` (or `units`, one pin list per unit)")
+    units = [[str(p) for p in u] for u in (units or [])]
+    params = {k: v for k, v in spec.items() if k not in ("kind", "units", "pins", "file", "name", "spice")}
+    m = Model(key=key, kind=kind, units=units, params=params, origin=origin)
+    if kind == "subckt":
+        if "spice" in spec:
+            m.text = spec["spice"].strip() + "\n"
+        elif "file" in spec:
+            f = (base / spec["file"]).resolve()
+            if not f.exists():
+                raise ModelError(f"model {key!r} in {origin}: file {spec['file']} not found")
+            m.text = f.read_text(encoding="utf-8", errors="replace")
+        else:
+            raise ModelError(f"model {key!r} in {origin}: a subckt needs `file` or `spice`")
+        names = re.findall(r"^\s*\.subckt\s+(\S+)", m.text, flags=re.I | re.M)
+        m.name = spec.get("name") or (names[0] if len(names) == 1 else "")
+        if not m.name:
+            raise ModelError(f"model {key!r} in {origin}: say which subckt with `name` ({', '.join(names) or 'none found'})")
+        if m.name.lower() not in (n.lower() for n in names):
+            raise ModelError(f"model {key!r} in {origin}: no `.subckt {m.name}` in its file")
+    return m
+
+
+class Library:
+    def __init__(self):
+        self.entries = {}
+
+    def add_table(self, table, origin, base):
+        for key, spec in table.items():
+            self.entries[key] = _entry(key, spec, origin, Path(base))
+
+    def add_folder(self, folder):
+        f = Path(folder) / "models.toml"
+        if not f.exists():
+            raise ModelError(f"model library {folder}: no models.toml in it")
+        self.add_table(tomllib.loads(f.read_text(encoding="utf-8")).get("models", {}), str(f), Path(folder))
+
+    def find(self, part):
+        for key in (part.mpn, part.lib, part.value):
+            if key and key in self.entries:
+                return self.entries[key]
+        return None
+
+
+def element(part, model, node):
+    """The deck lines for one part, and the subckt texts they need. `node(net)` names a net in the deck.
+    Returns (lines, {subckt name: text}, why it was left out or None)."""
+    def pins(unit):
+        missing = [p for p in unit if p not in part.pins]
+        if missing:
+            raise ModelError(f"{part.ref}: the model ({model.origin if model else 'built in'}) names pin "
+                             f"{', '.join(missing)}, which the symbol does not have (it has {', '.join(sorted(part.pins))})")
+        return [node(part.pins[p]) for p in unit]
+
+    if model is None:
+        v = parse(part.value)
+        if part.prefix in ("R", "C", "L") and v is not None and set(part.pins) >= {"1", "2"}:
+            a, b = pins(["1", "2"])
+            if part.prefix == "R":
+                return [f"R{part.ref} {a} {b} {spice(max(v, 1e-4))}"], {}, None
+            if v == 0:
+                return [], {}, "zero value"
+            return [f"{part.prefix}{part.ref} {a} {b} {spice(v)}"], {}, None
+        return [], {}, "no model"
+    if model.kind == "open":
+        return [], {}, None
+    lines, subckts = [], {}
+    for i, unit in enumerate(model.units):
+        tag = f"{part.ref}{chr(ord('A') + i)}" if len(model.units) > 1 else part.ref
+        n = pins(unit)
+        if model.kind == "short":
+            lines.append(f"R{tag} {n[0]} {n[1]} 1e-4")
+        elif model.kind in ("res", "cap", "ind"):
+            key = {"res": "ohm", "cap": "farad", "ind": "henry"}[model.kind]
+            val = model.params.get(key, parse(part.value))
+            if val is None:
+                raise ModelError(f"{part.ref}: a {model.kind} model needs `{key}` (or a value on the symbol)")
+            lines.append(f"{'RCL'[('res', 'cap', 'ind').index(model.kind)]}{tag} {n[0]} {n[1]} {spice(float(val))}")
+            if model.kind == "ind" and "ohm" in model.params:
+                lines[-1] = f"L{tag} {n[0]} {tag}_dcr {spice(float(val))}"
+                lines.append(f"R{tag}_dcr {tag}_dcr {n[1]} {spice(float(model.params['ohm']))}")
+        elif model.kind == "opamp":
+            p = " ".join(f"{k}={spice(float(v))}" for k, v in model.params.items())
+            lines.append(f"X{tag} {' '.join(n)} KS_OPAMP" + (f" {p}" if p else ""))
+            subckts["KS_OPAMP"] = BUILTIN["KS_OPAMP"]
+        else:
+            p = " ".join(f"{k}={v}" for k, v in model.params.items())
+            lines.append(f"X{tag} {' '.join(n)} {model.name}" + (f" {p}" if p else ""))
+            subckts[model.name] = model.text
+    return lines, subckts, None
