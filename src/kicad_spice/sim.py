@@ -111,8 +111,18 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
     lines, subckts, left_out, used = [], {}, {}, []
     dialects, notes = set(), []
     series = parasitics(circuit, base)
+    fit = set(circuit.get("fit", ())) | set((analysis or {}).get("fit", ()))
+    values = {**circuit.get("values", {}), **(analysis or {}).get("values", {})}
+    for ref in values:
+        if ref not in netlist.parts:
+            raise SimError(f"`values` names {ref}, which the schematic does not have")
     for ref in refs:
         part = netlist.parts[ref]
+        if part.dnp and ref not in fit:
+            left_out[ref] = "DNP"
+            continue
+        if ref in values:
+            part = dataclasses.replace(part, value=str(values[ref]))
         mine = {pin: v for (r, pin), v in series.items() if r == ref}
         if mine:
             part = dataclasses.replace(part, pins=dict(part.pins))
@@ -278,7 +288,7 @@ def run(netlist, library, circuit, analysis, workdir=None, base=None):
 def contributors(text):
     """Output noise by schematic part, from ngspice's per-device noise totals: [(part, V rms, share)],
     loudest first. A part's devices (everything inside its subcircuit) are summed in power. The part
-    name is the element name less its type letter, so XU13A is U13A and RR61 is R61."""
+    name is the element name less its type letter, so XU3A is U3A and RR6 is R6."""
     power = {}
     for name, value in re.findall(r"(?m)^onoise_total_(\S+)\s*=\s*([-+0-9.eE]+)", text):
         if re.search(r"_(thermal|flicker|1overf|shot|id|rd|rs|rg|rb|rc|re|ibb|ibc|ibe)$", name, re.I):

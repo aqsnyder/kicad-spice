@@ -12,13 +12,17 @@ license = "MIT"
 dependencies = ["numpy>=1.24", "matplotlib>=3.7", "kicad-physics @ git+https://github.com/aqsnyder/kicad-physics"]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+sheets = ["pypdfium2>=4"]
+test = ["pytest>=7", "pypdfium2>=4"]
 
 [project.scripts]
 kicad-spice = "kicad_spice.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+kicad_spice = ["guide.md"]
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

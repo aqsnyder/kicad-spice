@@ -36,7 +36,13 @@ class Part:
         return "".join(ch for ch in self.ref if ch.isalpha())
 
     def excluded_from_sim(self):
-        return str(self.fields.get("Sim.Enable", "")).strip() in ("0", "false", "False")
+        return (str(self.fields.get("Sim.Enable", "")).strip() in ("0", "false", "False")
+                or "exclude_from_sim" in self.fields)
+
+    @property
+    def dnp(self):
+        """Marked Do Not Populate in the schematic."""
+        return "dnp" in self.fields
 
 
 @dataclass
@@ -46,6 +52,7 @@ class Netlist:
     parts: dict                 # ref -> Part
     nets: dict                  # net name -> [(ref, pin)]
     tool: str = ""
+    sheets: dict = field(default_factory=dict)     # sheet path by name -> page number
 
     def select(self, sheets=(), refs=(), exclude=()):
         """Refs of the parts a circuit is made of: those on any of `sheets` (a sheet path by name, e.g.
@@ -59,7 +66,7 @@ class Netlist:
         return sorted(out, key=_refkey)
 
     def pin_net(self, spec):
-        """'U13.7' -> the net on pin 7 of U13; any other text is taken as a net name."""
+        """'U3.7' -> the net on pin 7 of U3; any other text is taken as a net name."""
         if "." in spec:
             ref, pin = spec.rsplit(".", 1)
             if ref in self.parts and pin in self.parts[ref].pins:
@@ -135,4 +142,6 @@ def load(path, cache=None):
                 if x.get("pinfunction"):
                     parts[ref].pin_names[pin] = x.get("pinfunction")
         nets[name] = nodes
-    return Netlist(path=xml, source=str(path), parts=parts, nets=nets, tool=tool)
+    design = root.find("design")
+    sheets = {s.get("name"): s.get("number") for s in (design.findall("sheet") if design is not None else [])}
+    return Netlist(path=xml, source=str(path), parts=parts, nets=nets, tool=tool, sheets=sheets)
