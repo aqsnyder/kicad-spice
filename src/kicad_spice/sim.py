@@ -42,6 +42,8 @@ class Deck:
     left_out: dict                    # ref -> why
     boundary: list                    # nets shared with parts outside the circuit, and not held by a source
     held: dict                        # net -> source spec
+    compat: str = ""                  # ngspice compatibility mode the deck needs ("ps"), or ""
+    notes: list = dataclasses.field(default_factory=list)
 
 
 def node_namer(ground):
@@ -107,6 +109,7 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
     if analysis:
         held.update({net_of(k): v for k, v in analysis.get("sources", {}).items()})
     lines, subckts, left_out, used = [], {}, {}, []
+    dialects, notes = set(), []
     series = parasitics(circuit, base)
     for ref in refs:
         part = netlist.parts[ref]
@@ -125,7 +128,11 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
         if part.excluded_from_sim():
             left_out[ref] = "Sim.Enable is off"
             continue
-        l, s, why = M.element(part, library.find(part), node)
+        model = library.find(part)
+        l, s, why = M.element(part, model, node)
+        if model is not None and l:
+            dialects.add(model.dialect)
+            notes += [f"{model.key}: {n}" for n in model.notes if f"{model.key}: {n}" not in notes]
         if why:
             left_out[ref] = why
             continue
@@ -140,7 +147,7 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
                               for r, _ in netlist.nets.get(n, [])))
     src = [f"V_{node(net)} {node(net)} 0 {_source(spec)}" for net, spec in held.items() if net not in ground]
     out = [f"* {circuit.get('name', 'circuit')}: {len(used)} parts from {Path(netlist.source).name}",
-           f".option rshunt={spice(float(circuit.get('rshunt', 1e15)))}", ""]
+           *([f".option rshunt={spice(float(circuit['rshunt']))}"] if "rshunt" in circuit else []), ""]
     params = dict(circuit.get("params", {}))
     if analysis:
         params.update(analysis.get("params", {}))
@@ -151,7 +158,15 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
     if analysis:
         out += ["", ".control"] + control(analysis, node, net_of) + [".endc"]
     out += [".end", ""]
-    return Deck(text="\n".join(out), nodes=dict(names), parts=used, left_out=left_out, boundary=boundary, held=held)
+    # psa, not ps: ps translates only .include files, and a deck carries its models inline
+    compat = circuit.get("compat", "psa" if "pspice" in dialects else "")
+    return Deck(text="\n".join(out), nodes=dict(names), parts=used, left_out=left_out, boundary=boundary, held=held,
+                compat=compat, notes=notes)
+
+
+def spiceinit(compat):
+    """The .spiceinit that sets ngspice's compatibility mode; ngspice reads it from the folder it runs in."""
+    return f"set ngbehavior={compat}\n" if compat else ""
 
 
 def _probes(analysis, net_of):
@@ -180,9 +195,9 @@ def control(a, node, net_of):
     else:
         out = node(net_of(a["output"]))
         src = a["input_source"] if "input_source" in a else f"V_{node(net_of(a['input']))}"
-        c += [f"noise v({out}) {src} dec {int(a.get('points', 50))} {spice(float(a['from']))} {spice(float(a['to']))}",
+        c += [f"noise v({out}) {src} dec {int(a.get('points', 50))} {spice(float(a['from']))} {spice(float(a['to']))} 1",
               "setplot noise1", "wrdata {out}.nsd onoise_spectrum inoise_spectrum",
-              "setplot noise2", "wrdata {out}.ntot onoise_total inoise_total"]
+              "setplot noise2", "wrdata {out}.ntot onoise_total inoise_total", "print all > {out}.nparts"]
     return c + ["quit"]
 
 
@@ -226,6 +241,11 @@ def run(netlist, library, circuit, analysis, workdir=None, base=None):
     stem = re.sub(r"[^A-Za-z0-9]+", "_", analysis.get("name", "run")).strip("_") or "run"
     text = deck.text.replace("{out}", stem)
     (tmp / f"{stem}.cir").write_text(text)
+    init = tmp / ".spiceinit"
+    if deck.compat:
+        init.write_text(spiceinit(deck.compat))
+    elif init.exists():
+        init.unlink()
     r = subprocess.run([ngspice(), "-b", f"{stem}.cir"], cwd=tmp, capture_output=True, text=True,
                        timeout=float(analysis.get("timeout_s", 600)))
     log = r.stdout + r.stderr
@@ -250,7 +270,24 @@ def run(netlist, library, circuit, analysis, workdir=None, base=None):
         res.y = {"onoise": d[:, 1], "inoise": d[:, 2]}
         _, tot = _read(tmp / f"{stem}.ntot")
         res.extra = {"onoise_rms": float(tot[0, -2]), "inoise_rms": float(tot[0, -1])}
+        if (tmp / f"{stem}.nparts").exists():
+            res.extra["contributors"] = contributors((tmp / f"{stem}.nparts").read_text())
     return res
+
+
+def contributors(text):
+    """Output noise by schematic part, from ngspice's per-device noise totals: [(part, V rms, share)],
+    loudest first. A part's devices (everything inside its subcircuit) are summed in power. The part
+    name is the element name less its type letter, so XU13A is U13A and RR61 is R61."""
+    power = {}
+    for name, value in re.findall(r"(?m)^onoise_total_(\S+)\s*=\s*([-+0-9.eE]+)", text):
+        if re.search(r"_(thermal|flicker|1overf|shot|id|rd|rs|rg|rb|rc|re|ibb|ibc|ibe)$", name, re.I):
+            continue                                       # parts of a device already in its own total
+        top = name.split(".")[1] if "." in name else name
+        part = top[1:].upper() if len(top) > 1 else top.upper()
+        power[part] = power.get(part, 0.0) + float(value) ** 2
+    total = sum(power.values()) or 1.0
+    return [(k, math.sqrt(v), v / total) for k, v in sorted(power.items(), key=lambda kv: -kv[1])]
 
 
 def _interp_log(x, y, at):
