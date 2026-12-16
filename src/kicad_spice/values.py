@@ -10,6 +10,7 @@ _MULT = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "
          "": 1.0, "r": 1.0, "R": 1.0, "k": 1e3, "K": 1e3, "M": 1e6, "Meg": 1e6, "meg": 1e6, "MEG": 1e6,
          "G": 1e9, "T": 1e12}
 _UNITS = r"(?:F|H|Ω|ohms?|Ohms?|OHMS?)?"
+_EXP = re.compile(r"^\s*\d+(?:\.\d*)?[eE][-+]?\d+\s*$")     # 4.7e-09: a number from the sidecar, as text
 _RX = re.compile(r"^\s*(\d*)(?:\.(\d*))?\s*(Meg|meg|MEG|[fpnuµμmrRkKMGT]?)\s*(\d*)\s*" + _UNITS + r"\s*$")
 
 
@@ -19,6 +20,8 @@ def parse(text):
     if text is None:
         return None
     t = str(text).strip()
+    if _EXP.match(t):
+        return float(t)
     m = _RX.match(t) or (_RX.match(t.split()[0]) if t.split() else None)   # "470n 50V": the first word
     if not m:
         return None

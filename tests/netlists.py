@@ -2,15 +2,24 @@
 from xml.sax.saxutils import escape
 
 
-def xml(parts, nets):
-    """parts: [(ref, value, lib, sheet, {field: text})]; nets: {name: [(ref, pin, pinfunction or None)]}"""
-    out = ['<?xml version="1.0" encoding="utf-8"?>', '<export version="E">', "<components>"]
+def xml(parts, nets, sheets=None):
+    """parts: [(ref, value, lib, sheet, {field: text})], a field whose text is None written as a bare
+    property the way KiCad writes DNP; nets: {name: [(ref, pin, pinfunction or None)]};
+    sheets: {sheet path by name: page number}."""
+    out = ['<?xml version="1.0" encoding="utf-8"?>', '<export version="E">']
+    if sheets:
+        out.append("<design>" + "".join(f'<sheet number="{n}" name="{escape(name)}" tstamps="/"/>'
+                                        for name, n in sheets.items()) + "</design>")
+    out.append("<components>")
     for ref, value, lib, sheet, fields in parts:
+        named = {k: v for k, v in fields.items() if v is not None}
+        bare = [k for k, v in fields.items() if v is None]
         out.append(f'<comp ref="{escape(ref)}"><value>{escape(value)}</value>'
                    f'<libsource lib="Device" part="{escape(lib)}"/>'
-                   f'<sheetpath names="{escape(sheet)}" tstamps="/"/>'
-                   + ("<fields>" + "".join(f'<field name="{escape(k)}">{escape(v)}</field>' for k, v in fields.items())
-                      + "</fields>" if fields else "") + "</comp>")
+                   + "".join(f'<property name="{escape(k)}"/>' for k in bare)
+                   + f'<sheetpath names="{escape(sheet)}" tstamps="/"/>'
+                   + ("<fields>" + "".join(f'<field name="{escape(k)}">{escape(v)}</field>' for k, v in named.items())
+                      + "</fields>" if named else "") + "</comp>")
     out.append("</components><nets>")
     for i, (name, nodes) in enumerate(nets.items(), 1):
         out.append(f'<net code="{i}" name="{escape(name)}">'
@@ -20,13 +29,14 @@ def xml(parts, nets):
     return "\n".join(out)
 
 
-def amplifier(tmp):
+def amplifier(tmp, alternate=False):
     """A filter and a two-stage non-inverting amplifier on /Amp/, a supply part on /Power/.
 
     IN -R1 10k- A -C1 15.9n- GND          (RC low pass, corner 1 kHz)
     U1A: +in = A, -in = FB1, out = OUT1;  R2 1k FB1-GND, R3 9k OUT1-FB1   (gain 10)
     U1B: +in = OUT1, -in = FB2, out = OUT2; R4 1k FB2-GND, R5 1k OUT2-FB2 (gain 2)
     R6 100k / R7 100k divider from +5V to MID (op point), U2 the regulator with no model.
+    With `alternate`, C2 (1n, marked DNP) sits beside C1, as a footprint for a value not fitted.
     """
     parts = [
         ("R1", "10k", "R", "/Amp/", {}), ("C1", "15n9", "C", "/Amp/", {}),
@@ -50,8 +60,12 @@ def amplifier(tmp):
         "/Amp/Bias/MID": [("R6", "2", None), ("R7", "1", None)],
         "VIN": [("U2", "1", "IN")],
     }
+    if alternate:
+        parts.append(("C2", "1n", "C", "/Amp/", {"dnp": None}))
+        nets["Net-(R1-Pad2)"].append(("C2", "1", None))
+        nets["GND"].append(("C2", "2", None))
     p = tmp / "amp.xml"
-    p.write_text(xml(parts, nets))
+    p.write_text(xml(parts, nets, {"/": "1", "/Amp/": "2", "/Amp/Bias/": "3", "/Power/": "4"}))
     return p
 
 

@@ -14,6 +14,7 @@ in the sidecar's [models] table and in each model library folder's models.toml:
     file = "vendor/part.lib"           # relative to the file that names it; or `spice = '''...'''` inline
     name = "PART"
     pins = [1, 2, 3, 4]
+    # placeholder = "why"              # a model you wrote yourself in place of the maker's: the report flags it
 
 The tool ships no vendor models: many vendors' licences forbid passing them on. Point it at the folder
 where you keep them.
@@ -71,8 +72,10 @@ class Model:
     name: str = ""                    # subckt name
     text: str = ""                    # subckt definition, for the deck
     origin: str = ""                  # where the entry came from
+    source: str = ""                  # the model file as the entry names it, or "inline"
     dialect: str = "spice"            # "pspice": the run needs ngspice's PSpice compatibility mode
     notes: list = field(default_factory=list)
+    placeholder: str = ""             # why the model is a stand-in, when it is one (the report flags it)
 
 
 class ModelError(ValueError):
@@ -89,16 +92,23 @@ def _entry(key, spec, origin, base):
     if units is None and kind != "open":
         raise ModelError(f"model {key!r} in {origin}: give `pins` (or `units`, one pin list per unit)")
     units = [[str(p) for p in u] for u in (units or [])]
-    params = {k: v for k, v in spec.items() if k not in ("kind", "units", "pins", "file", "name", "spice")}
+    params = {k: v for k, v in spec.items()
+              if k not in ("kind", "units", "pins", "file", "name", "spice", "dialect", "placeholder")}
     m = Model(key=key, kind=kind, units=units, params=params, origin=origin)
+    ph = spec.get("placeholder", "")
+    m.placeholder = ("a stand-in, not the maker's model" if ph is True else str(ph or "")).strip()
+    if kind != "subckt":
+        m.text = f"{kind} {sorted(params.items())} {units}"      # what a change to it would change
     if kind == "subckt":
         if "spice" in spec:
             m.text = spec["spice"].strip() + "\n"
+            m.source = "inline"
         elif "file" in spec:
             f = (base / spec["file"]).resolve()
             if not f.exists():
                 raise ModelError(f"model {key!r} in {origin}: file {spec['file']} not found")
             m.text = f.read_text(encoding="utf-8", errors="replace")
+            m.source = spec["file"]
         else:
             raise ModelError(f"model {key!r} in {origin}: a subckt needs `file` or `spice`")
         m.dialect = spec.get("dialect") or ("pspice" if _PSPICE.search(m.text) else "spice")
