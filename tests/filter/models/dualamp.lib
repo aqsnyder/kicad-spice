@@ -1,0 +1,14 @@
+* A made-up dual op amp for the tests: 100 dB of gain, one pole at 10 Hz, 50 ohm at each output.
+.subckt DUALAMP out1 inn1 inp1 vn inp2 inn2 out2 vp
+Rsupply vp vn 10k
+E1 a1 0 inp1 inn1 1e5
+R1 a1 b1 1k
+C1 b1 0 15.915u
+E2 c1 0 b1 0 1
+R2 c1 out1 50
+E3 a2 0 inp2 inn2 1e5
+R3 a2 b2 1k
+C2 b2 0 15.915u
+E4 c2 0 b2 0 1
+R4 c2 out2 50
+.ends DUALAMP

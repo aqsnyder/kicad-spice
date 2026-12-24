@@ -29,7 +29,8 @@ use. Read it when a number looks wrong: every part, every source and every model
 whether every limit was met, then:
 
 - **The schematic sheets** the circuit was cut from, as kicad-cli plots them. The figure needs
-  kicad-cli and `pip install kicad-spice[sheets]`; without them the report says why it is missing.
+  kicad-cli, `pip install kicad-spice[sheets]` and a page number of its own for each sheet; without
+  them the report says why it is missing.
 - **Results at a glance**: every measure of every analysis, its limit, and how far it moved since
   the last record (a difference in dB and degrees, a percentage for everything else).
 - **One section per analysis**, each with a figure:
@@ -50,9 +51,10 @@ without this tool.
 
 ## Before you trust a number
 
-- **Read the "Left out" row.** A part with no model, a DNP part and a part with `Sim.Enable` set to 0
-  are all left out of the run, and the circuit around them changes. A left-out op amp or regulator
-  usually means the result is meaningless.
+- **Read the "Left out" row.** A part with no model, a DNP part and a part marked "Exclude from
+  simulation" are all left out of the run, and the circuit around them changes. A left-out op amp or
+  regulator usually means the result is meaningless. A netlist from KiCad 9 or 10 does not say which
+  parts are marked: give the schematic too, or name them in `exclude`.
 - **Read the "left open" row.** A net the circuit shares with a part outside it, and that no source
   holds, is left floating. Usually it is a supply or a reference that wants a `sources` entry. An open
   net at an ADC or a connector pin is often right.

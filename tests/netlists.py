@@ -2,14 +2,15 @@
 from xml.sax.saxutils import escape
 
 
-def xml(parts, nets, sheets=None):
+def xml(parts, nets, sheets=None, tool=""):
     """parts: [(ref, value, lib, sheet, {field: text})], a field whose text is None written as a bare
     property the way KiCad writes DNP; nets: {name: [(ref, pin, pinfunction or None)]};
-    sheets: {sheet path by name: page number}."""
+    sheets: {sheet path by name: page number}; tool: the KiCad that wrote it, e.g. Eeschema 9.0.9."""
     out = ['<?xml version="1.0" encoding="utf-8"?>', '<export version="E">']
-    if sheets:
-        out.append("<design>" + "".join(f'<sheet number="{n}" name="{escape(name)}" tstamps="/"/>'
-                                        for name, n in sheets.items()) + "</design>")
+    if sheets or tool:
+        out.append("<design>" + f"<tool>{tool}</tool>" * bool(tool)
+                   + "".join(f'<sheet number="{n}" name="{escape(name)}" tstamps="/"/>'
+                             for name, n in (sheets or {}).items()) + "</design>")
     out.append("<components>")
     for ref, value, lib, sheet, fields in parts:
         named = {k: v for k, v in fields.items() if v is not None}

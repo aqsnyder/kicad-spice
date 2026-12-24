@@ -1,5 +1,6 @@
 import json
 import math
+import os
 import shutil
 
 import pytest
@@ -11,7 +12,8 @@ from kicad_spice.values import parse
 
 from netlists import AMP_MODELS, amplifier
 
-needs_ngspice = pytest.mark.skipif(not shutil.which("ngspice"), reason="ngspice not installed")
+needs_ngspice = pytest.mark.skipif(not shutil.which("ngspice") and not os.environ.get("KICAD_SPICE_REQUIRE_TOOLS"),
+                                   reason="ngspice not installed")
 
 
 @pytest.mark.parametrize("text,value", [
@@ -185,7 +187,7 @@ parasitic = [{ pin = "C1.2", from = "board.physics/loops/summary.json", loop = "
 
 
 @needs_ngspice
-def test_record(tmp_path):
+def test_record_of_one_analysis(tmp_path):
     nl, lib, c, side, xml = _setup(tmp_path, analyses="""
   [[circuit.analysis]]
   name = "Sweep"
@@ -298,6 +300,17 @@ def test_dnp_part_left_out_unless_fitted(tmp_path):
     assert fitted.left_out == {} and "CC2 n_Net_R1_Pad2 0 1e-09" in fitted.text
     # fitted for one analysis only
     assert "CC2" in sim.build(nl, lib, c, {"name": "Bias", "type": "op", "probes": ["U1.7"], "fit": ["C2"]}).text
+
+
+@needs_ngspice
+def test_report_names_the_model_of_a_fitted_part(tmp_path):
+    _, lib, c, side, _ = _setup(tmp_path)
+    nl = N.load(amplifier(tmp_path, alternate=True))
+    lib.add_table({"1n": {"kind": "cap", "farad": 2e-9}}, "here", tmp_path)
+    for fit, cells in (([], "– | DNP"), (["C2"], "capacitor (farad 2e-09) | simulated")):
+        s = study.run_circuit(nl, lib, {**c, "fit": fit}, side, tmp_path / "rec")
+        assert ("C2" in s["models"]) == bool(fit)
+        assert f"| C2 | 1n | – | {cells} |" in (tmp_path / "rec" / "report.md").read_text(encoding="utf-8")
 
 
 def test_values_override(tmp_path):
