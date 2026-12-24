@@ -121,6 +121,9 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
         if part.dnp and ref not in fit:
             left_out[ref] = "DNP"
             continue
+        if part.excluded_from_sim():
+            left_out[ref] = "excluded from simulation"
+            continue
         if ref in values:
             part = dataclasses.replace(part, value=str(values[ref]))
         mine = {pin: v for (r, pin), v in series.items() if r == ref}
@@ -135,9 +138,6 @@ def build(netlist, library, circuit, analysis=None, net_of=None, base=None):
                 lines.append(f"* layout in series with {ref}.{pin}: {why}")
                 lines.append(f"Lpar_{ref}_{pin} {node(inner)} {node(mid)} {spice(henry)}")
                 lines.append(f"Rpar_{ref}_{pin} {node(mid)} {node(net)} {spice(max(ohm, 1e-6))}")
-        if part.excluded_from_sim():
-            left_out[ref] = "Sim.Enable is off"
-            continue
         model = library.find(part)
         l, s, why = M.element(part, model, node)
         if model is not None and l:

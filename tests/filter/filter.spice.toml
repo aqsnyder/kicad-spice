@@ -1,0 +1,22 @@
+libraries = ["models"]
+
+[[circuit]]
+name = "Two-stage filter"
+sheets = ["/"]
+sources = { "IN" = "DC 1 AC 1", "+5V" = 5 }
+
+  [[circuit.analysis]]
+  name = "Bias"
+  type = "op"
+  checks = [{ probe = "U1.1", measure = "v", min = 0.99, max = 1.01 }]
+
+  [[circuit.analysis]]
+  name = "Response"
+  type = "ac"
+  from = 1
+  to = 1e5
+  probes = ["/MID", "U1.1"]
+  checks = [
+    { probe = "U1.1", measure = "f_high", min = 590, max = 600 },
+    { probe = "U1.1", measure = "gain_db", at = 1e4 },
+  ]

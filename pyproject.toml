@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,11 +9,36 @@ description = "Circuit simulation from a KiCad schematic: netlist by kicad-cli, 
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+authors = [{ name = "Aaron Snyder" }]
+keywords = [
+    "kicad", "kicad-cli", "eda", "schematic", "spice", "ngspice", "circuit-simulation", "analog", "netlist",
+    "noise-analysis", "bode-plot",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
 dependencies = ["numpy>=1.24", "matplotlib>=3.7", "kicad-physics @ git+https://github.com/aqsnyder/kicad-physics"]
 
 [project.optional-dependencies]
 sheets = ["pypdfium2>=4"]
 test = ["pytest>=7", "pypdfium2>=4"]
+
+[project.urls]
+Homepage = "https://github.com/aqsnyder/kicad-spice"
+Repository = "https://github.com/aqsnyder/kicad-spice"
+Issues = "https://github.com/aqsnyder/kicad-spice/issues"
+Changelog = "https://github.com/aqsnyder/kicad-spice/blob/main/CHANGELOG.md"
 
 [project.scripts]
 kicad-spice = "kicad_spice.cli:main"

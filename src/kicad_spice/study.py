@@ -16,6 +16,7 @@ from kicad_physics.report import Record, git_state, previous, sha256, when
 from . import __version__, plot, sheets
 from . import models as M
 from . import netlist as N
+from . import schematic as S
 from . import sim
 from .values import human
 
@@ -46,16 +47,17 @@ def load_sidecar(path):
 
 
 def schematic_files(root):
-    """The root schematic and every sheet file below it, found by following each sheet's Sheetfile."""
-    root = Path(root)
-    seen, todo = [], [root]
+    """The root schematic, any other top sheets of its project (KiCad 10 and 11) and every sheet file below them,
+    found by following each sheet's Sheetfile."""
+    names, top, _ = S.project(root)
+    seen, todo = [], [file for file, _, _ in top]
     while todo:
         f = todo.pop(0)
         if f in seen or not f.is_file():
             continue
         seen.append(f)
         text = f.read_text(encoding="utf-8", errors="replace")
-        todo += [f.parent / m for m in re.findall(r'\(property\s+"Sheetfile"\s+"([^"]+)"', text)]
+        todo += [f.parent / S.sheet_file(m, names) for m in re.findall(r'\(property\s+"Sheet ?file"\s+"([^"]+)"', text)]
     return seen
 
 
@@ -283,9 +285,9 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, schematic=None, command=None
         if not nums:
             raise sheets.NoSheet("the netlist names no sheet page for these parts")
         imgs = sheets.render(schematic, nums)
-        page_name = {v: k for k, v in nl.sheets.items()}
+        page_name = {v: f"Page {v}: {k}" if v else k for k, v in nl.sheets.items()}
         sheets.figure(f"{name}: the schematic it was cut from", imgs,
-                      [f"Page {n}: {page_name.get(n, '?')}" for n, _ in imgs],
+                      [page_name[n] for n, _ in imgs],
                       [f"{len(deck.parts)} parts simulated", f"{len(deck.left_out)} left out",
                        f"{len(deck.held)} nets held by sources", f"{len(deck.boundary)} left open"],
                       rec.dir / "schematic.png")
@@ -298,10 +300,11 @@ def run_circuit(nl, lib, circuit, sidecar, out_dir, schematic=None, command=None
     part_rows, part_models = [], {}
     for ref in sorted([*deck.parts, *deck.left_out], key=N._refkey):
         p = nl.parts[ref]
-        m = None if p.dnp else lib.find(p)
+        gone = ref in deck.left_out and (p.dnp or p.excluded_from_sim())
+        m = None if gone else lib.find(p)
         if m is not None and ref in deck.parts:
             part_models[ref] = m.key
-        text = "–" if p.dnp else _model_text(p, m)
+        text = "–" if gone else _model_text(p, m)
         if m is not None and m.placeholder and ref in deck.parts:
             text += f"; PLACEHOLDER: {m.placeholder}"
         part_rows.append([ref, p.value, p.mpn or "–", text, deck.left_out.get(ref, "simulated")])
@@ -410,7 +413,7 @@ def run(schematic, sidecar=None, out=None, only=None, netlist_xml=None, command=
     schematic = Path(schematic)
     sidecar = sidecar_path(schematic, sidecar)
     cfg, lib = load_sidecar(sidecar)
-    nl = N.load(netlist_xml) if netlist_xml else N.load(schematic)
+    nl = N.load(netlist_xml or schematic, schematic=schematic)
     if netlist_xml:
         nl.source = str(schematic)
     base = record_base(schematic, out)

@@ -18,10 +18,16 @@ class NoSheet(Exception):
 
 
 def pages(nl, sheet_names, refs):
-    """Page numbers of the sheets the circuit's parts sit on, in page order."""
-    names = set(sheet_names) | {nl.parts[r].sheet for r in refs if r in nl.parts}
-    nums = {nl.sheets[n] for n in names if n in nl.sheets}
-    return sorted(nums, key=lambda p: (len(p), p))
+    """Page numbers of the sheets the circuit's parts sit on, in page order. kicad-cli plots a sheet by its number,
+    so each needs one of its own. A schematic of one sheet can do without: the number is then empty."""
+    names = sorted(set(sheet_names) | {nl.parts[r].sheet for r in refs if r in nl.parts})
+    nums = {n: nl.sheets[n] for n in names if n in nl.sheets}
+    for name, num in nums.items():
+        if not num and len(nl.sheets) > 1:
+            raise NoSheet(f"the sheet {name} has no page number")
+        if list(nl.sheets.values()).count(num) > 1:
+            raise NoSheet(f"the sheet {name} shares its page number {num} with another sheet")
+    return sorted(nums.values(), key=lambda p: (not p.isdigit(), len(p), p))
 
 
 def render(schematic, page_numbers, dpi=170):
@@ -35,28 +41,30 @@ def render(schematic, page_numbers, dpi=170):
         raise NoSheet("the run was given a netlist, not the schematic")
     out = []
     with tempfile.TemporaryDirectory(dir=sch.parent) as tmp:
-        rel = Path(tmp).name + "/sheets.pdf"
-        try:
-            r = N._kicad_cli(["sch", "export", "pdf", "--exclude-drawing-sheet", "--no-background-color",
-                              "--pages", ",".join(page_numbers), "-o", rel, sch.name], sch.parent)
-        except RuntimeError as e:
-            raise NoSheet(str(e).split(":")[0])
-        made = sch.parent / rel
-        if r.returncode != 0 or not made.exists():
-            raise NoSheet("kicad-cli could not plot the schematic")
-        pdf = pdfium.PdfDocument(str(made))
-        try:
-            for i in range(len(pdf)):
-                img = pdf[i].render(scale=dpi / 72).to_numpy()[..., :3]
+        for page in page_numbers:           # one at a time: kicad-cli has an order of its own for several
+            rel = f"{Path(tmp).name}/sheet{len(out)}.pdf"
+            try:
+                r = N._kicad_cli(["sch", "export", "pdf", "--exclude-drawing-sheet", "--no-background-color",
+                                  "--pages", page, "-o", rel, sch.name], sch.parent)
+            except RuntimeError as e:
+                raise NoSheet(str(e).split(":")[0])
+            made = sch.parent / rel
+            if r.returncode != 0 or not made.exists():
+                raise NoSheet("kicad-cli could not plot the schematic")
+            pdf = pdfium.PdfDocument(str(made))
+            try:
+                if len(pdf) != 1:
+                    raise NoSheet(f"kicad-cli plotted {len(pdf)} sheets as page {page}")
+                img = pdf[0].render(scale=dpi / 72).to_numpy()[..., :3]
                 ink = np.where(img.min(axis=2) < 235)
                 if len(ink[0]):
                     pad = int(0.08 * dpi)
                     y0, y1 = max(ink[0].min() - pad, 0), min(ink[0].max() + pad, img.shape[0])
                     x0, x1 = max(ink[1].min() - pad, 0), min(ink[1].max() + pad, img.shape[1])
                     img = img[y0:y1, x0:x1]
-                out.append((page_numbers[i] if i < len(page_numbers) else str(i + 1), img.copy()))
-        finally:
-            pdf.close()
+                out.append((page, img.copy()))
+            finally:
+                pdf.close()
     return out
 
 

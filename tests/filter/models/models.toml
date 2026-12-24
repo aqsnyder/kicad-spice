@@ -1,0 +1,5 @@
+[models."XYZ-AMP2"]
+kind = "subckt"
+file = "dualamp.lib"
+name = "DUALAMP"
+pins = [1, 2, 3, 4, 5, 6, 7, 8]

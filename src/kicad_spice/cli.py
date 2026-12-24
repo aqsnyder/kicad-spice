@@ -29,7 +29,7 @@ PROG = "kicad-spice"
 
 
 def _parts(args):
-    nl = N.load(args.netlist or args.schematic)
+    nl = N.load(args.netlist or args.schematic, schematic=args.schematic)
     lib = None
     side = study.sidecar_path(args.schematic, args.sidecar)
     if side.exists():
@@ -39,6 +39,8 @@ def _parts(args):
         m = lib.find(p) if lib else None
         if p.dnp:
             how = "DNP: left out"
+        elif p.excluded_from_sim():
+            how = "excluded from simulation: left out"
         elif m:
             how = f"{m.kind} ({m.key})"
         else:
@@ -53,7 +55,7 @@ def _parts(args):
 def _deck(args):
     side = study.sidecar_path(args.schematic, args.sidecar)
     cfg, lib = study.load_sidecar(side)
-    nl = N.load(args.netlist or args.schematic)
+    nl = N.load(args.netlist or args.schematic, schematic=args.schematic)
     for c in cfg.get("circuit", []):
         if args.circuit.lower() in c.get("name", "").lower():
             a = next((x for x in c.get("analysis", []) if args.analysis and args.analysis.lower() in x.get("name", "").lower()), None)

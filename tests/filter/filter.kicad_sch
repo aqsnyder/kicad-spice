@@ -1,0 +1,944 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "11.0")
+	(uuid "7f001a3c-6b47-5427-8add-bf745c1177af")
+	(paper "A5")
+	(title_block
+		(title "Test circuit: two RC stages and a buffer")
+	)
+	(lib_symbols
+		(symbol "demo:DUALAMP"
+			(pin_names
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "U"
+				(at 0 5 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "DUALAMP"
+				(at 0 -5 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "DUALAMP_1_1"
+				(polyline
+					(pts
+						(xy -5.08 5.08) (xy 5.08 0) (xy -5.08 -5.08) (xy -5.08 5.08)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin output line
+					(at 7.62 0 180)
+					(length 2.54)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -7.62 -2.54 0)
+					(length 2.54)
+					(name "-"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -7.62 2.54 0)
+					(length 2.54)
+					(name "+"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "DUALAMP_2_1"
+				(polyline
+					(pts
+						(xy -5.08 5.08) (xy 5.08 0) (xy -5.08 -5.08) (xy -5.08 5.08)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin input line
+					(at -7.62 2.54 0)
+					(length 2.54)
+					(name "+"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -7.62 -2.54 0)
+					(length 2.54)
+					(name "-"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin output line
+					(at 7.62 0 180)
+					(length 2.54)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "DUALAMP_3_1"
+				(rectangle
+					(start -1.27 2.54)
+					(end 1.27 -2.54)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin power_in line
+					(at 0 -5.08 90)
+					(length 2.54)
+					(name "V-"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 0 5.08 270)
+					(length 2.54)
+					(name "V+"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(text "The load sheet is excluded from simulation"
+		(exclude_from_sim no)
+		(at 25.4 73.66 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3ae3edf1-02ca-5895-b863-90e4df1262d3")
+	)
+	(junction
+		(at 111.76 53.34)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "4f25069a-d169-5b89-b31a-138caa690afe")
+	)
+	(wire
+		(pts
+			(xy 91.44 63.5) (xy 111.76 63.5)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1ef496d0-8e74-5ad7-a6dc-7011c7b0d6dc")
+	)
+	(wire
+		(pts
+			(xy 106.68 53.34) (xy 111.76 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "67b9cd44-deff-5263-a450-fe603ac2bd90")
+	)
+	(wire
+		(pts
+			(xy 111.76 53.34) (xy 121.92 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7f9aa80a-3a8f-5731-8270-af4daf2bbcce")
+	)
+	(wire
+		(pts
+			(xy 111.76 63.5) (xy 111.76 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8f75145d-acd3-5c41-84af-b98afff64407")
+	)
+	(wire
+		(pts
+			(xy 106.68 96.52) (xy 106.68 86.36)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9bf1ee9c-59db-5619-a7a1-db4fa3783e14")
+	)
+	(wire
+		(pts
+			(xy 91.44 55.88) (xy 91.44 63.5)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9e46d481-7b16-5846-89e1-185833cffaf5")
+	)
+	(wire
+		(pts
+			(xy 91.44 96.52) (xy 106.68 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "aed988a7-96c9-577b-a46a-50d52bc57f3b")
+	)
+	(wire
+		(pts
+			(xy 50.8 50.8) (xy 60.96 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bf1d296f-98ed-5e42-9b6d-7fbb5b144b05")
+	)
+	(wire
+		(pts
+			(xy 81.28 50.8) (xy 91.44 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c9df359a-ac96-5911-a5b2-1069647e3857")
+	)
+	(wire
+		(pts
+			(xy 25.4 50.8) (xy 30.48 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cb8d5864-1d89-5a2a-9ac1-350e8ecd861c")
+	)
+	(wire
+		(pts
+			(xy 91.44 88.9) (xy 91.44 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d5239b7a-c1ad-5719-851a-1d16fd3fb373")
+	)
+	(label "OUT"
+		(at 113.03 53.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5aa81b38-fe27-500d-84d6-0417e7175cbf")
+	)
+	(label "MID"
+		(at 53.34 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "d3909534-5701-5b0b-b305-ee618e2cf398")
+	)
+	(global_label "+5V"
+		(shape input)
+		(at 137.16 81.28 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3f4ccd89-5272-5087-8589-7cd1f9a3f323")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 81.28 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "GND"
+		(shape input)
+		(at 137.16 91.44 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "d98ed6a9-9abf-5b1d-bc6a-35dd894151dd")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 137.16 91.44 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "IN"
+		(shape input)
+		(at 25.4 50.8 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f91e33bd-6822-550c-8a9b-ebc1c3b4400f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 25.4 50.8 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "GND"
+		(shape input)
+		(at 91.44 83.82 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ff131cc9-127a-5bbf-bd39-1bc1f86e0786")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 91.44 83.82 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+	)
+	(symbol
+		(lib_id "demo:DUALAMP")
+		(at 99.06 53.34 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "3b9c7982-fb2e-5232-9d5c-4ab1bdb6c5c5")
+		(property "Reference" "U1"
+			(at 96.52 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DUALAMP"
+			(at 96.52 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 99.06 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 99.06 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 99.06 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "XYZ-AMP2"
+			(at 99.06 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "7277b42e-c399-5c0e-93df-4118c90e8436")
+		)
+		(pin "2"
+			(uuid "473cb831-5eff-5003-bf8f-45216d585539")
+		)
+		(pin "3"
+			(uuid "3123483a-662b-5304-998f-4788e1c2804d")
+		)
+		(pin "4"
+			(uuid "e7781988-fa69-5917-b5dc-abea5526c777")
+		)
+		(pin "5"
+			(uuid "632590af-5244-5cbf-8cba-79686b514971")
+		)
+		(pin "6"
+			(uuid "14042e87-a071-5ce6-bcb7-442726cb0551")
+		)
+		(pin "7"
+			(uuid "ef69c41e-d2ed-5c10-a100-1ca9abc0f7d8")
+		)
+		(pin "8"
+			(uuid "78a4d4d9-fc2d-58aa-93a3-59f668df3d3c")
+		)
+		(instances
+			(project ""
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(reference "U1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "demo:DUALAMP")
+		(at 137.16 86.36 0)
+		(unit 3)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "450f40c0-d1fb-5b8b-80d9-821247562448")
+		(property "Reference" "U1"
+			(at 146.05 85.09 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DUALAMP"
+			(at 146.05 87.63 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 137.16 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 137.16 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 137.16 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "XYZ-AMP2"
+			(at 137.16 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "1807ae72-a09d-5371-aac6-511b9bc43034")
+		)
+		(pin "2"
+			(uuid "a8e0837e-219e-5b07-9fcd-716e2a644a7c")
+		)
+		(pin "3"
+			(uuid "99d3e0c0-421b-5b0f-b0d6-b44b3dfcc1cb")
+		)
+		(pin "4"
+			(uuid "840d8191-8563-5e67-915c-ceb4af5949ab")
+		)
+		(pin "5"
+			(uuid "2d45a872-cd0f-58c9-adbb-f3774f879c78")
+		)
+		(pin "6"
+			(uuid "028bc4ab-5708-5096-b163-863794806a62")
+		)
+		(pin "7"
+			(uuid "f08da991-fb60-5829-9679-b5f777dae9f9")
+		)
+		(pin "8"
+			(uuid "e6ba38bc-c44e-57b0-ad57-3b9a68901fb5")
+		)
+		(instances
+			(project ""
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(reference "U1")
+					(unit 3)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "demo:DUALAMP")
+		(at 99.06 86.36 0)
+		(unit 2)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b5307ccd-749f-519f-a630-ccd2e41dd938")
+		(property "Reference" "U1"
+			(at 96.52 76.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DUALAMP"
+			(at 96.52 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 99.06 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 99.06 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 99.06 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "XYZ-AMP2"
+			(at 99.06 86.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "5736b986-8221-5fd1-9e86-839eb6aee4e0")
+		)
+		(pin "2"
+			(uuid "0e37e91c-dd8c-51ea-a5b7-ecf0d1a83117")
+		)
+		(pin "3"
+			(uuid "21dcca34-1dcb-53bc-85b8-59fe3a586664")
+		)
+		(pin "4"
+			(uuid "cfaeb870-2e4c-5aa0-8eeb-380baade0881")
+		)
+		(pin "5"
+			(uuid "285896df-b7e8-56a9-8e41-d4125d4221ae")
+		)
+		(pin "6"
+			(uuid "895e38ad-afdc-52eb-ae4a-6c2a3d5b9bd6")
+		)
+		(pin "7"
+			(uuid "35bdfa62-51ce-5bf5-b958-b3c156ec76f0")
+		)
+		(pin "8"
+			(uuid "9b14add0-0c47-587f-aa67-0d2b0ae53789")
+		)
+		(instances
+			(project ""
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(reference "U1")
+					(unit 2)
+				)
+			)
+		)
+	)
+	(sheet
+		(at 121.92 48.26)
+		(size 20.32 10.16)
+		(exclude_from_sim yes)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "131727ab-270c-51fe-9b51-e420d3d3ff38")
+		(property "Sheetname" "Load"
+			(at 121.92 47.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "load.kicad_sch"
+			(at 121.92 59.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "IN" input
+			(at 121.92 53.34 180)
+			(uuid "5b62d4c8-77d7-5df3-ba54-698f3c23049d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "filter"
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 30.48 45.72)
+		(size 20.32 10.16)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "831e7a35-2da2-5759-b7a2-6bd628535bae")
+		(property "Sheetname" "Stage 1"
+			(at 30.48 45.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "stage.kicad_sch"
+			(at 30.48 56.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "IN" input
+			(at 30.48 50.8 180)
+			(uuid "a0c7e57c-fdfb-5024-b2e0-1db5f7569832")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "OUT" output
+			(at 50.8 50.8 0)
+			(uuid "60c010ee-4683-5ae7-9d0e-d23a8c23b11d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "filter"
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 60.96 45.72)
+		(size 20.32 10.16)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "e8d8b5d1-f58d-54cc-a0f7-2fef4a64be95")
+		(property "Sheetname" "Stage 2"
+			(at 60.96 45.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "stage.kicad_sch"
+			(at 60.96 56.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "IN" input
+			(at 60.96 50.8 180)
+			(uuid "5ecc8200-25de-56db-b737-d3ecaa0fed9f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "OUT" output
+			(at 81.28 50.8 0)
+			(uuid "ba117481-6d17-5964-881d-6635d76a69a2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "filter"
+				(path "/7f001a3c-6b47-5427-8add-bf745c1177af"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

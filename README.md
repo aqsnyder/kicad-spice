@@ -11,7 +11,9 @@ kicad-spice deck   board.kicad_sch --circuit amp --analysis sweep   # the ngspic
 kicad-spice guide                            # how to run a study, for a person or an agent
 ```
 
-You need ngspice on the PATH, or `NGSPICE` set to its path. You also need kicad-cli on the PATH, `KICAD_CLI` set to it, or `KICAD_SPICE_IMAGE` set to a KiCad Docker image (for example `kicad/kicad:9.0.8`). If none of these is available, pass `--netlist` with a KiCad XML netlist you exported yourself. For the figure of the schematic sheets in each record, install the `sheets` extra: `pip install "kicad-spice[sheets]"`.
+You need ngspice on the PATH, or `NGSPICE` set to its path. You also need kicad-cli on the PATH, `KICAD_CLI` set to it, or `KICAD_SPICE_IMAGE` set to a KiCad Docker image (for example `kicad/kicad:10.0.9`). If none of these is available, pass `--netlist` with a KiCad XML netlist you exported yourself. For the figure of the schematic sheets in each record, install the `sheets` extra: `pip install "kicad-spice[sheets]"`.
+
+KiCad 9, 10 and 11 all work, and give the same results for the same schematic (tested with 9.0.9, 10.0.9 and 11.0.0 RC1). KiCad must be as new as the one that saved the schematic: an older one cannot read it, and the tool stops. When only a sheet below the root is too new, kicad-cli leaves out its parts and reports success; the tool compares the netlist with the sheet files, stops, and names the parts and the sheet. It also stops at a damaged or missing sheet file. Of a project with several sheets at the top (KiCad 10 and 11), KiCad 9 reads only the first, so the tool stops with it if the others have parts. Saving a schematic in a newer KiCad rewrites its files, so its records are then out of date until the next run.
 
 Exit status: 0 when every limit is met, 1 when a limit is not met or a run did not finish (for `status`: a record is missing, failing or out of date), 2 when the schematic, the sidecar or a model could not be used.
 
@@ -71,7 +73,9 @@ name = "PART"
 pins = [1, 2, 3, 4]                 # symbol pin numbers in the order of the .subckt line
 ```
 
-A part with no model is left out, and the report says which parts were left out. A part whose `Sim.Enable` field is 0 is also left out.
+A part with no model is left out, and the report says which parts were left out.
+
+A part marked "Exclude from simulation" in the schematic, or on a sheet that is marked so, is left out too. Only KiCad 11 writes that mark into the netlist, so the tool reads it from the `.kicad_sch` files, and all three KiCads give the same circuit. A netlist from KiCad 9 or 10 that is given without its schematic cannot say which parts are marked, and they are simulated: leave them out with `exclude`. The same goes for parts that only a rule area marks, with KiCad 9 and 10.
 
 A model you wrote yourself in place of the maker's can say so with `placeholder = "why"`. The report then names the part at the top, marks it in the parts table, and warns when most of a noise result comes from it.
 
@@ -88,7 +92,7 @@ A `parasitic` entry puts a series L and R between a part's pin and its net. You 
 Each circuit gets a study record in `<schematic>.spice/<circuit>/`, the same kind kicad-physics writes, meant to be committed beside the schematic:
 
 - `report.html` (one file, figures inline) and `report.md`, the same text: a pass or fail line, any placeholder models, then
-  - the schematic sheets the circuit was cut from, plotted by kicad-cli;
+  - the schematic sheets the circuit was cut from, plotted by kicad-cli (each needs a page number of its own);
   - **results at a glance**: every measure, its limit, and how far it moved since the last record;
   - a section per analysis with its figure: bias points drawn against the supply rails, a Bode plot with the 3 dB band and the limits, the transient waveforms with the window the measures read, and the noise density beside a bar chart of each part's share of the output noise;
   - the circuit: parts simulated and left out (and why), nets held and nets left open, and every part with the model it took;
